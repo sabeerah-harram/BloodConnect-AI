@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "132583816142",
+    "project_id": "bloodconnect-60918",
+    "storage_bucket": "bloodconnect-60918.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:132583816142:android:b29a7ccc34ed10226fc99f",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDaEfV7Wq0MwG0wCus-pDOC_aRLxp1Ql2k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

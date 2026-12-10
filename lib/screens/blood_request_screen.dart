@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/blood_request.dart';
 
 class BloodRequestScreen extends StatefulWidget {
-  const BloodRequestScreen({super.key});
+  final BloodRequest? existingRequest;
 
+  const BloodRequestScreen({
+    super.key,
+    this.existingRequest,
+  });
   @override
   State<BloodRequestScreen> createState() => _BloodRequestScreenState();
 }
@@ -19,6 +24,23 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
   String? _bloodGroup;
   String? _urgency;
 
+@override
+void initState() {
+  super.initState();
+
+  if (widget.existingRequest != null) {
+    final request = widget.existingRequest!;
+
+    _patientController.text = request.patientName;
+    _unitsController.text = request.units.toString();
+    _hospitalController.text = request.hospital;
+    _cityController.text = request.city;
+
+    _bloodGroup = request.bloodGroup;
+    _urgency = request.urgency;
+  }
+}
+
   @override
   void dispose() {
     _patientController.dispose();
@@ -28,7 +50,9 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
     super.dispose();
   }
 
-  Color _urgencyColor(String? urgency) {
+  Color _urgencyColor(String? urgency)
+  
+   {
     switch (urgency) {
       case 'Very Urgent':
         return Colors.red.shade900;
@@ -36,76 +60,42 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
         return Colors.orange.shade800;
       default:
         return Colors.green.shade700;
+        
     }
+    
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+ 
+void _submit() {
+  // Check text field validation
+  if (!_formKey.currentState!.validate()) {
+    return;
+  }
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green, size: 30),
-            SizedBox(width: 10),
-            Text('Request Submitted'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Patient: ${_patientController.text}'),
-            const SizedBox(height: 6),
-            Text('Blood group: $_bloodGroup'),
-            const SizedBox(height: 6),
-            Text('Units: ${_unitsController.text}'),
-            const SizedBox(height: 6),
-            Text('Hospital: ${_hospitalController.text}'),
-            const SizedBox(height: 6),
-            Text('City/Area: ${_cityController.text}'),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Text('Urgency: '),
-                Text(
-                  _urgency ?? '',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: _urgencyColor(_urgency),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-
-              // Clear the form after submission
-              _formKey.currentState!.reset();
-              _patientController.clear();
-              _unitsController.clear();
-              _hospitalController.clear();
-              _cityController.clear();
-
-              setState(() {
-                _bloodGroup = null;
-                _urgency = null;
-              });
-            },
-            child: const Text('OK'),
-          ),
-        ],
+  // Check dropdown selections
+  if (_bloodGroup == null || _urgency == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please select blood group and urgency'),
       ),
     );
+    return;
   }
+
+  // Create BloodRequest object
+  BloodRequest request = BloodRequest(
+    patientName: _patientController.text.trim(),
+    bloodGroup: _bloodGroup!,
+    units: int.parse(_unitsController.text),
+    hospital: _hospitalController.text.trim(),
+    city: _cityController.text.trim(),
+    urgency: _urgency!,
+  );
+
+  // Send object to previous screen
+  Navigator.pop(context, request);
+}
+
 
   @override
   Widget build(BuildContext context) {
@@ -300,20 +290,35 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                           ),
                         ),
                         hint: const Text('Select urgency'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'Normal',
-                            child: Text('Normal'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Urgent',
-                            child: Text('Urgent'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Very Urgent',
-                            child: Text('Very Urgent'),
-                          ),
-                        ],
+                        items: [
+                              DropdownMenuItem(
+                               value: 'Normal',
+                                child: Text(
+                                'Normal',
+                                style: TextStyle(
+                                color: _urgencyColor('Normal'),
+                              ),
+                                ),
+                                ),
+                               DropdownMenuItem(
+                                  value: 'Urgent',
+                                      child: Text(
+                                      'Urgent',
+                                      style: TextStyle(
+                                 color: _urgencyColor('Urgent'),
+                                     ),
+                                       ),
+                                      ),
+                                    DropdownMenuItem(
+                                   value: 'Very Urgent',
+                                     child: Text(
+                                   'Very Urgent',
+                                    style: TextStyle(
+                           color: _urgencyColor('Very Urgent'),
+                            ),
+                              ),
+                              ),
+                            ],
                         onChanged: (value) {
                           setState(() {
                             _urgency = value;

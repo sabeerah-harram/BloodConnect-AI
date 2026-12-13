@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/blood_request.dart';
+import '../services/blood_request_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class BloodRequestScreen extends StatefulWidget {
   final BloodRequest? existingRequest;
@@ -65,14 +67,12 @@ void initState() {
     
   }
 
- 
-void _submit() {
-  // Check text field validation
+
+Future<void> _submit() async {
   if (!_formKey.currentState!.validate()) {
     return;
   }
 
-  // Check dropdown selections
   if (_bloodGroup == null || _urgency == null) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -82,8 +82,8 @@ void _submit() {
     return;
   }
 
-  // Create BloodRequest object
-  BloodRequest request = BloodRequest(
+  final request = BloodRequest(
+    id: widget.existingRequest?.id,
     patientName: _patientController.text.trim(),
     bloodGroup: _bloodGroup!,
     units: int.parse(_unitsController.text),
@@ -92,8 +92,37 @@ void _submit() {
     urgency: _urgency!,
   );
 
-  // Send object to previous screen
-  Navigator.pop(context, request);
+  try {
+    // Check Firebase Authentication
+    final user = FirebaseAuth.instance.currentUser;
+
+    debugPrint('Firebase User: ${user?.uid}');
+    debugPrint('Firebase Email: ${user?.email}');
+
+    final service = BloodRequestService();
+
+    if (widget.existingRequest == null) {
+      await service.addRequest(request);
+    } else {
+      await service.updateRequest(request);
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Request saved successfully!'),
+      ),
+    );
+
+    Navigator.pop(context, request);
+  } catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Error: $e')),
+    );
+  }
 }
 
 
@@ -365,3 +394,4 @@ void _submit() {
     );
   }
 }
+

@@ -23,7 +23,7 @@ class _SplashScreenState extends State<SplashScreen> {
             image: const AssetImage('assets/images/splash.jpeg'),
             fit: BoxFit.cover,
             colorFilter: ColorFilter.mode(
-              const Color.fromARGB(255, 232, 203, 203).withOpacity(0.6),
+             Colors.white.withValues(alpha: 0.5),
               BlendMode.srcOver,
             ),
           ),
@@ -53,7 +53,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.red.withOpacity(0.35),
+                       color: Colors.red.withValues(alpha: 0.35),
                         blurRadius: 24,
                         spreadRadius: 4,
                       ),

@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../services/auth_service.dart';
@@ -12,6 +14,8 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
+  final _formKey = GlobalKey<FormState>();
+
   final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -21,104 +25,96 @@ class _SignupScreenState extends State<SignupScreen> {
   bool hidePassword = true;
   bool isLoading = false;
 
-  // Signup Function
+  static const Color primaryRed = Color(0xFFC62828);
+  static const Color darkRed = Color(0xFF8E1717);
+
+  String getErrorMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'email-already-in-use':
+        return 'This email is already registered.';
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'weak-password':
+        return 'Please choose a stronger password.';
+      case 'network-request-failed':
+        return 'Network error. Check your internet connection.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later.';
+      default:
+        return 'Registration failed. Please try again.';
+    }
+  }
+
+  void showMessage(String message, {bool success = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: success ? Colors.green : primaryRed,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // Create a new account
   Future<void> signup() async {
-    String name = nameController.text.trim();
-    String email = emailController.text.trim();
-    String password = passwordController.text;
+    if (!_formKey.currentState!.validate()) return;
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill in all fields'),
-          backgroundColor: Color(0xFFC62828),
-        ),
-      );
-      return;
-    }
-
-    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(email)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a valid email address'),
-          backgroundColor: Color(0xFFC62828),
-        ),
-      );
-      return;
-    }
-
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password must be at least 6 characters'),
-          backgroundColor: Color(0xFFC62828),
-        ),
-      );
-      return;
-    }
-
-    setState(() {
-      isLoading = true;
-    });
+    setState(() => isLoading = true);
 
     try {
-      // Create account in Firebase Authentication
-      var result = await authService.signup(email, password);
+      final name = nameController.text.trim();
+      final email = emailController.text.trim();
+      final password = passwordController.text;
 
-      if (result == null) {
-        if (!mounted) return;
+      // Create Firebase Authentication account
+      final result = await authService.signup(email, password);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Signup failed! Please try again.'),
-            backgroundColor: Color(0xFFC62828),
-          ),
-        );
-        return;
+      final user = result.user;
+
+      if (user == null) {
+        throw Exception('Account could not be created.');
       }
 
-      // Save user's name in Firebase Authentication profile
-      await result.user?.updateDisplayName(name);
+      // Save user's display name
+      await user.updateDisplayName(name);
 
-      // Save user information in Firestore
+      // Save user details in Firestore
       await FirebaseFirestore.instance
           .collection('users')
-          .doc(result.user!.uid)
+          .doc(user.uid)
           .set({
-            'name': name,
-            'email': email,
-            'uid': result.user!.uid,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+        'name': name,
+        'email': email,
+        'uid': user.uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Account created successfully!'),
-          backgroundColor: Colors.green,
-        ),
+      showMessage(
+        'Your account has been created successfully!',
+        success: true,
       );
 
-      // Navigate to Home Screen
-      Navigator.pushReplacement(
+      // Navigate to Home and remove previous screens
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        MaterialPageRoute(
+          builder: (context) => const HomeScreen(),
+        ),
+        (route) => false,
       );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      showMessage(getErrorMessage(e));
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Signup Error: $e'),
-          backgroundColor: const Color(0xFFC62828),
-        ),
+      showMessage(
+        'Your account may have been created, but saving your profile failed. Please check your connection.',
       );
     } finally {
       if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
+        setState(() => isLoading = false);
       }
     }
   }
@@ -134,185 +130,313 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFFFF8F8),
 
-      // AppBar
       appBar: AppBar(
         title: const Text(
-          'Signup Page',
+          'Create Account',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
-        backgroundColor: const Color(0xFFC62828),
+        backgroundColor: primaryRed,
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
 
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Header
-            Container(
-              width: double.infinity,
-              height: 220,
-              padding: const EdgeInsets.only(bottom: 30),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.bloodtype,
-                    size: 100,
-                    color: Color(0xFFC62828),
-                  ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
 
-                  const SizedBox(height: 10),
+          child: Form(
+            key: _formKey,
 
-                  const Text(
-                    'Create Account',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFC62828),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 10),
+
+                // App logo
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: primaryRed.withValues(alpha: 0.12),
+                          blurRadius: 20,
+                          spreadRadius: 3,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.bloodtype_rounded,
+                      size: 75,
+                      color: primaryRed,
                     ),
                   ),
+                ),
 
-                  const SizedBox(height: 5),
+                const SizedBox(height: 20),
 
-                  const Text(
-                    'Join us and save lives',
-                    style: TextStyle(fontSize: 18, color: Colors.black),
+                const Text(
+                  'Join BloodConnect AI',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.bold,
+                    color: primaryRed,
                   ),
-                ],
-              ),
-            ),
+                ),
 
-            // Signup Form
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  // Name Field
-                  TextField(
-                    controller: nameController,
-                    decoration: InputDecoration(
-                      hintText: 'Enter your name',
-                      prefixIcon: const Icon(
-                        Icons.person_outline,
-                        color: Color(0xFFC62828),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFC62828),
-                          width: 2,
-                        ),
-                      ),
+                const SizedBox(height: 8),
+
+                const Text(
+                  'Create an account and become part of a life-saving community.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.black54,
+                  ),
+                ),
+
+                const SizedBox(height: 32),
+
+                const Text(
+                  'Personal Information',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Full name
+                TextFormField(
+                  controller: nameController,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Full Name',
+                    hintText: 'Enter your full name',
+                    prefixIcon: const Icon(
+                      Icons.person_outline,
+                      color: primaryRed,
                     ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  // Email Field
-                  TextField(
-                    controller: emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      hintText: 'Enter your email',
-                      prefixIcon: const Icon(
-                        Icons.email_outlined,
-                        color: Color(0xFFC62828),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFC62828),
-                          width: 2,
-                        ),
-                      ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  // Password Field
-                  TextField(
-                    controller: passwordController,
-                    obscureText: hidePassword,
-                    decoration: InputDecoration(
-                      hintText: 'Create a password',
-                      prefixIcon: const Icon(
-                        Icons.lock_outline,
-                        color: Color(0xFFC62828),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFC62828),
-                          width: 2,
-                        ),
-                      ),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          hidePassword
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                          color: const Color(0xFFC62828),
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            hidePassword = !hidePassword;
-                          });
-                        },
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: primaryRed,
+                        width: 1.5,
                       ),
                     ),
                   ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter your name.';
+                    }
 
-                  const SizedBox(height: 25),
+                    if (value.trim().length < 3) {
+                      return 'Name must contain at least 3 characters.';
+                    }
 
-                  // Signup Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: isLoading ? null : signup,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFC62828),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 18),
+
+                // Email
+                TextFormField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Email Address',
+                    hintText: 'example@email.com',
+                    prefixIcon: const Icon(
+                      Icons.email_outlined,
+                      color: primaryRed,
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: primaryRed,
+                        width: 1.5,
                       ),
-                      child: isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text(
-                              'Sign Up',
-                              style: TextStyle(fontSize: 18),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter your email.';
+                    }
+
+                    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$')
+                        .hasMatch(value.trim())) {
+                      return 'Enter a valid email address.';
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 18),
+
+                // Password
+                TextFormField(
+                  controller: passwordController,
+                  obscureText: hidePassword,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    hintText: 'Create a password',
+                    prefixIcon: const Icon(
+                      Icons.lock_outline,
+                      color: primaryRed,
+                    ),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() {
+                          hidePassword = !hidePassword;
+                        });
+                      },
+                      icon: Icon(
+                        hidePassword
+                            ? Icons.visibility_off
+                            : Icons.visibility,
+                        color: primaryRed,
+                      ),
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: primaryRed,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Please create a password.';
+                    }
+
+                    if (value.length < 8) {
+                      return 'Password must be at least 8 characters.';
+                    }
+
+                    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+                      return 'Include at least one uppercase letter.';
+                    }
+
+                    if (!RegExp(r'[0-9]').hasMatch(value)) {
+                      return 'Include at least one number.';
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 10),
+
+                const Text(
+                  'Password must contain at least 8 characters, one uppercase letter and one number.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.black54,
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                // Create account button
+                SizedBox(
+                  height: 55,
+                  child: ElevatedButton(
+                    onPressed: isLoading ? null : signup,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryRed,
+                      foregroundColor: Colors.white,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: isLoading
+                        ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
                             ),
-                    ),
+                          )
+                        : const Text(
+                            'CREATE ACCOUNT',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
                   ),
+                ),
 
-                  // Login Link
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    child: const Text(
-                      'Already have an account? Login',
-                      style: TextStyle(color: Color(0xFF8E1717)),
+                const SizedBox(height: 22),
+
+                // Login navigation
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Already have an account?',
+                      style: TextStyle(color: Colors.black54),
                     ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                      },
+                      child: const Text(
+                        'Login',
+                        style: TextStyle(
+                          color: darkRed,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                const Text(
+                  'Together, we can make a difference.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.black45,
+                    fontStyle: FontStyle.italic,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

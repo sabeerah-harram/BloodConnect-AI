@@ -1,90 +1,120 @@
 import 'package:flutter/material.dart';
 
+import '../models/donor.dart';
 import '../widgets/donor_card.dart';
+import '../services/donor_service.dart';
+import 'donor_detail_screen.dart';
+import 'donor_registration_screen.dart';
 
-class DonorListScreen extends StatefulWidget {
+class DonorListScreen extends StatelessWidget {
   const DonorListScreen({super.key});
 
   @override
-  State<DonorListScreen> createState() => _DonorListScreenState();
-}
-
-class _DonorListScreenState extends State<DonorListScreen> {
-  @override
   Widget build(BuildContext context) {
+    final DonorService donorService = DonorService();
+
     return Scaffold(
       backgroundColor: const Color(0xFFFFF1F2),
 
-      // AppBar
       appBar: AppBar(
         title: const Text(
           'Blood Donors List',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         backgroundColor: const Color(0xFFC62828),
-        foregroundColor: Colors.white,
       ),
 
-      // Body
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Simple image
-           
-            Image.asset(
-              'assets/images/donors.png',
-              width: double.infinity,
-              height: 200,
-              fit: BoxFit.cover,
+      body: Column(
+        children: [
+          const SizedBox(height: 15),
+
+          const Text(
+            'Available Donors',
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF8E1717),
             ),
+          ),
 
-            const SizedBox(height: 20),
+          const SizedBox(height: 10),
 
-            // Heading
-            const Text(
-              'Available Donors',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF8E1717),
-              ),
+          Expanded(
+            child: StreamBuilder<List<Donor>>(
+              stream: donorService.getDonors(),
+
+              builder: (context, snapshot) {
+                // Loading
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Color(0xFFC62828)),
+                  );
+                }
+
+                // Error
+                if (snapshot.hasError) {
+                  return const Center(child: Text('Error loading donors'));
+                }
+
+                final donors = snapshot.data ?? [];
+
+                // No donors
+                if (donors.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No donors registered yet.',
+                      style: TextStyle(fontSize: 16, color: Colors.black54),
+                    ),
+                  );
+                }
+
+                // Display donors
+                return ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: donors.length,
+
+                  itemBuilder: (context, index) {
+                    final donor = donors[index];
+
+                    return InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                DonorDetailScreen(donor: donor),
+                          ),
+                        );
+                      },
+
+                      child: DonorCard(
+                        name: donor.name,
+                        bloodGroup: donor.bloodGroup,
+                        location: donor.location,
+                        availability: donor.availability,
+                      ),
+                    );
+                  },
+                );
+              },
             ),
+          ),
+        ],
+      ),
 
-            const SizedBox(height: 15),
-
-            // Donor cards
-            const DonorCard(
-              name: 'Ali Khan',
-              bloodGroup: 'O+',
-              location: 'Abbottabad',
-              availability: 'Available',
+      // Register donor button
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const DonorRegistrationScreen(),
             ),
-
-            const DonorCard(
-              name: 'Ahmed Raza',
-              bloodGroup: 'A+',
-              location: 'Islamabad',
-              availability: 'Available',
-            ),
-
-            const DonorCard(
-              name: 'Sara Ahmed',
-              bloodGroup: 'B+',
-              location: 'Haripur',
-              availability: 'Not Available',
-            ),
-
-            const DonorCard(
-              name: 'Fatima Noor',
-              bloodGroup: 'AB+',
-              location: 'Mansehra',
-              availability: 'Available',
-            ),
-          ],
-        ),
+          );
+        },
+        backgroundColor: const Color(0xFFC62828),
+        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }

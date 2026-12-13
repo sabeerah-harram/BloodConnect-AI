@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/auth_service.dart';
 import 'home_screen.dart';
 import 'signup_screen.dart';
 
@@ -13,22 +14,89 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
-  bool hidePassword = true;
 
-  void login() {
-    if (emailController.text.isEmpty || passwordController.text.isEmpty) {
+  final AuthService authService = AuthService();
+
+  bool hidePassword = true;
+  bool isLoading = false;
+
+  // Login Function
+  Future<void> login() async {
+    String email = emailController.text.trim();
+    String password = passwordController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please fill in all fields'),
           backgroundColor: Color(0xFFC62828),
         ),
       );
-    } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
-      );
+      return;
     }
+
+    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email address'),
+          backgroundColor: Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      var result = await authService.login(email, password);
+
+      if (!mounted) return;
+
+      if (result != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Login successful!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invalid email or password!'),
+            backgroundColor: Color(0xFFC62828),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Login failed: $e'),
+          backgroundColor: Color(0xFFC62828),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -36,7 +104,6 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
 
-      // AppBar at the top
       appBar: AppBar(
         title: const Text(
           'Login Page',
@@ -50,19 +117,20 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Centered blood icon and welcome message
-
+            // Header
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
-
               children: [
                 const SizedBox(height: 30),
+
                 const Icon(
                   Icons.bloodtype,
                   size: 100,
                   color: Color(0xFFC62828),
                 ),
+
                 const SizedBox(height: 10),
+
                 const Text(
                   'BloodConnect AI',
                   style: TextStyle(
@@ -71,17 +139,23 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: Color(0xFFC62828),
                   ),
                 ),
+
                 const SizedBox(height: 5),
+
                 const Text('Welcome Back!', style: TextStyle(fontSize: 18)),
+
                 const SizedBox(height: 5),
+
                 const Text('Login to continue', style: TextStyle(fontSize: 15)),
               ],
             ),
-            // Login form
+
+            // Login Form
             Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
+                  // Email
                   TextField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -94,17 +168,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(15),
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFC62828),
-                          width: 2,
-                        ),
-                      ),
                     ),
                   ),
+
                   const SizedBox(height: 15),
 
+                  // Password
                   TextField(
                     controller: passwordController,
                     obscureText: hidePassword,
@@ -116,13 +185,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(15),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFC62828),
-                          width: 2,
-                        ),
                       ),
                       suffixIcon: IconButton(
                         icon: Icon(
@@ -139,13 +201,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 25),
 
+                  // Login Button
                   SizedBox(
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
-                      onPressed: login,
+                      onPressed: isLoading ? null : login,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFC62828),
                         foregroundColor: Colors.white,
@@ -153,13 +217,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(15),
                         ),
                       ),
-                      child: const Text(
-                        'Login',
-                        style: TextStyle(fontSize: 18),
-                      ),
+                      child: isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text('Login', style: TextStyle(fontSize: 18)),
                     ),
                   ),
 
+                  // Signup Link
                   TextButton(
                     onPressed: () {
                       Navigator.push(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../services/auth_service.dart';
 import 'login_screen.dart';
 import 'signup_screen.dart';
+import 'home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -11,6 +13,28 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  final AuthService authService = AuthService();
+
+  @override
+  void initState() {
+    super.initState();
+    checkLoginStatus();
+  }
+
+  // Check whether user is already logged in
+  Future<void> checkLoginStatus() async {
+    await Future.delayed(const Duration(seconds: 2));
+
+    if (!mounted) return;
+
+    if (authService.isLoggedIn) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const HomeScreen()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -28,6 +52,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
           ),
         ),
+
         child: Center(
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
@@ -42,10 +67,11 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
               );
             },
+
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Blood drop icon
+                // Blood Drop Icon
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
@@ -68,7 +94,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
                 const SizedBox(height: 24),
 
-                // App name
+                // App Name
                 Text(
                   'BloodConnect AI',
                   style: TextStyle(
@@ -93,7 +119,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
                 const SizedBox(height: 40),
 
-                // Login button
+                // Login Button
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.push(
@@ -121,7 +147,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
                 const SizedBox(height: 16),
 
-                // Sign Up button
+                // Sign Up Button
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.push(

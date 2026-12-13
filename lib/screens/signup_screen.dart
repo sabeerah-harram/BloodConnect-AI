@@ -1,11 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import 'home_screen.dart';
-
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
 
@@ -79,17 +77,18 @@ class _SignupScreenState extends State<SignupScreen> {
       await user.updateDisplayName(name);
 
       // Save user details in Firestore
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .set({
-        'name': name,
-        'email': email,
-        'uid': user.uid,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+// Create user model
+final userModel = UserModel(
+  uid: user.uid,
+  name: name,
+  email: email,
+);
 
-      if (!mounted) return;
+// Save profile in Firestore
+await authService.saveUserProfile(userModel);
+
+// Save name locally using SharedPreferences
+await authService.saveUserName(name); if (!mounted) return;
 
       showMessage(
         'Your account has been created successfully!',

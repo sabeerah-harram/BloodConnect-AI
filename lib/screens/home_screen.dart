@@ -5,13 +5,40 @@ import 'login_screen.dart';
 import 'donor_list_screen.dart';
 import 'blood_request_screen.dart';
 import 'blood_request_list_screen.dart';
-
-class HomeScreen extends StatelessWidget {
+import 'profile_screen.dart';
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final AuthService authService = AuthService();
+
+  String userName = 'Welcome';
+
+  @override
+  void initState() {
+    super.initState();
+    loadUserName();
+  }
+
+  Future<void> loadUserName() async {
+    final savedName = await authService.getSavedUserName();
+
+    if (!mounted) return;
+
+    setState(() {
+      userName = savedName ??
+          authService.currentUser?.displayName ??
+          'Welcome';
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final AuthService authService = AuthService();
+
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFF1F2),
@@ -49,7 +76,23 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
             ),
+ListTile(
+  leading: const Icon(
+    Icons.person_outline,
+    color: Color(0xFFC62828),
+  ),
+  title: const Text('My Profile'),
+  onTap: () {
+    Navigator.pop(context);
 
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProfileScreen(),
+      ),
+    );
+  },
+),
             ListTile(
               leading: const Icon(Icons.home, color: Color(0xFFC62828)),
               title: const Text('Home'),
@@ -133,7 +176,7 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hello, ${authService.currentUser?.displayName ?? 'Welcome'}! ❤️',
+               'Hello, $userName! ❤️',
                 style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.bold,

@@ -1,36 +1,34 @@
+
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Signup
-  Future<UserCredential?> signup(String email, String password) async {
-    try {
-      UserCredential result = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      return result;
-    } catch (e) {
-      print('Signup Error: $e');
-      return null;
-    }
+  // Sign up a new user
+  Future<UserCredential> signup(
+    String email,
+    String password,
+  ) async {
+    return await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
   }
 
-  // Login
-  Future<UserCredential?> login(String email, String password) async {
-    try {
-      UserCredential result = await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+  // Login an existing user
+  Future<UserCredential> login(
+    String email,
+    String password,
+  ) async {
+    return await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+  }
 
-      return result;
-    } catch (e) {
-      print('Login Error: $e');
-      return null;
-    }
+  // Send password reset email
+  Future<void> resetPassword(String email) async {
+    await _auth.sendPasswordResetEmail(email: email);
   }
 
   // Logout
@@ -38,7 +36,7 @@ class AuthService {
     await _auth.signOut();
   }
 
-  // Get current user
+  // Get currently logged-in user
   User? get currentUser {
     return _auth.currentUser;
   }

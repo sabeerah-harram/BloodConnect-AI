@@ -1,4 +1,5 @@
 class Donor {
+  String? id;
   String name;
   String bloodGroup;
   String location;
@@ -6,53 +7,34 @@ class Donor {
   String availability;
 
   Donor({
+    this.id,
     required this.name,
     required this.bloodGroup,
     required this.location,
     required this.phone,
     required this.availability,
   });
+
+  // Convert Donor object into a Map for Firestore
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'bloodGroup': bloodGroup,
+      'location': location,
+      'phone': phone,
+      'availability': availability,
+    };
+  }
+
+  // Convert Firestore Map into a Donor object
+  factory Donor.fromMap(Map<String, dynamic> map, {String? id}) {
+    return Donor(
+      id: id,
+      name: map['name'] ?? '',
+      bloodGroup: map['bloodGroup'] ?? '',
+      location: map['location'] ?? '',
+      phone: map['phone'] ?? '',
+      availability: map['availability'] ?? '',
+    );
+  }
 }
-
-// List of 5 dummy donors
-List<Donor> donorList = [
-  Donor(
-    name: 'Ali Khan',
-    bloodGroup: 'O+',
-    location: 'Abbottabad',
-    phone: '03001234567',
-    availability: 'Available',
-  ),
-
-  Donor(
-    name: 'Ahmed Raza',
-    bloodGroup: 'A+',
-    location: 'Islamabad',
-    phone: '03111234567',
-    availability: 'Available',
-  ),
-
-  Donor(
-    name: 'Sara Ahmed',
-    bloodGroup: 'B+',
-    location: 'Haripur',
-    phone: '03221234567',
-    availability: 'Not Available',
-  ),
-
-  Donor(
-    name: 'Usman Ali',
-    bloodGroup: 'AB+',
-    location: 'Abbottabad',
-    phone: '03331234567',
-    availability: 'Available',
-  ),
-
-  Donor(
-    name: 'Ayesha Noor',
-    bloodGroup: 'O-',
-    location: 'Mansehra',
-    phone: '03441234567',
-    availability: 'Available',
-  ),
-];

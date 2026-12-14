@@ -1,18 +1,58 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../services/preferences_service.dart';
+
 import 'login_screen.dart';
 import 'donor_list_screen.dart';
 import 'blood_request_screen.dart';
 import 'blood_request_list_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final AuthService authService = AuthService();
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
+class _HomeScreenState extends State<HomeScreen> {
+  final AuthService authService = AuthService();
+  final PreferencesService preferencesService = PreferencesService();
+
+  String userName = 'Welcome';
+
+  @override
+  void initState() {
+    super.initState();
+    loadUserName();
+  }
+
+  // Load saved name and update it from the logged-in account
+  Future<void> loadUserName() async {
+    final savedName = await preferencesService.getUserName();
+
+    final currentUser = authService.currentUser;
+
+    final accountName =
+        currentUser?.displayName ?? currentUser?.email?.split('@').first;
+
+    final name = (accountName != null && accountName.trim().isNotEmpty)
+        ? accountName
+        : (savedName ?? 'Welcome');
+
+    if (accountName != null && accountName.trim().isNotEmpty) {
+      await preferencesService.saveUserName(name);
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      userName = name;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFFF1F2),
 
@@ -133,7 +173,7 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hello, ${authService.currentUser?.displayName ?? 'Welcome'}! ❤️',
+                'Hello, $userName! ❤️',
                 style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.bold,
@@ -160,7 +200,6 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: 25),
 
-              // Donor List Card
               _homeCard(
                 context,
                 icon: Icons.people,
@@ -178,7 +217,6 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: 15),
 
-              // Blood Request Card
               _homeCard(
                 context,
                 icon: Icons.bloodtype,
@@ -196,7 +234,6 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: 15),
 
-              // View Requests Card
               _homeCard(
                 context,
                 icon: Icons.list_alt,

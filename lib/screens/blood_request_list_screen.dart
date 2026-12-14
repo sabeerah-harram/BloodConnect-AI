@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/blood_request.dart';
 import '../services/blood_request_service.dart';
+import 'blood_request_screen.dart';
 
 class BloodRequestListScreen extends StatelessWidget {
   const BloodRequestListScreen({super.key});
@@ -27,24 +28,27 @@ class BloodRequestListScreen extends StatelessWidget {
         stream: requestService.getRequests(),
 
         builder: (context, snapshot) {
-          // Loading
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFFC62828)),
             );
           }
 
-          // Error
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('Something went wrong while loading requests.'),
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'Error loading requests:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red, fontSize: 16),
+                ),
+              ),
             );
           }
 
-          // Get requests
           final requests = snapshot.data ?? [];
 
-          // Empty list
           if (requests.isEmpty) {
             return const Center(
               child: Column(
@@ -70,7 +74,6 @@ class BloodRequestListScreen extends StatelessWidget {
             );
           }
 
-          // Display requests
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: requests.length,
@@ -82,7 +85,6 @@ class BloodRequestListScreen extends StatelessWidget {
                 color: Colors.white,
                 elevation: 3,
                 margin: const EdgeInsets.only(bottom: 15),
-
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                 ),
@@ -153,6 +155,46 @@ class BloodRequestListScreen extends StatelessWidget {
                         'Urgency',
                         request.urgency,
                       ),
+
+                      const Divider(height: 20),
+
+                      // Edit and Delete buttons
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => BloodRequestScreen(
+                                    existingRequest: request,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.edit),
+                            label: const Text('Edit'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFC62828),
+                            ),
+                          ),
+
+                          const SizedBox(width: 10),
+
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              _deleteRequest(context, requestService, request);
+                            },
+                            icon: const Icon(Icons.delete),
+                            label: const Text('Delete'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -164,14 +206,74 @@ class BloodRequestListScreen extends StatelessWidget {
     );
   }
 
+  // Delete confirmation
+  Future<void> _deleteRequest(
+    BuildContext context,
+    BloodRequestService service,
+    BloodRequest request,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Request?'),
+          content: const Text(
+            'Are you sure you want to delete this blood request?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await service.deleteRequest(request);
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Blood request deleted successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete request: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   Widget _requestDetail(IconData icon, String title, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-
       child: Row(
         children: [
           Icon(icon, color: const Color(0xFFC62828), size: 21),
-
           const SizedBox(width: 10),
 
           Text(

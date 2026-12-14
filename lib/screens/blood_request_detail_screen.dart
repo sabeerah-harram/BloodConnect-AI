@@ -1,16 +1,12 @@
-
-
 import 'package:flutter/material.dart';
+
 import '../models/blood_request.dart';
 import 'blood_request_screen.dart';
 
 class BloodRequestDetailScreen extends StatelessWidget {
   final BloodRequest request;
 
-  const BloodRequestDetailScreen({
-    super.key,
-    required this.request,
-  });
+  const BloodRequestDetailScreen({super.key, required this.request});
 
   @override
   Widget build(BuildContext context) {
@@ -53,14 +49,11 @@ class BloodRequestDetailScreen extends StatelessWidget {
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () async {
-                      final updatedRequest =
-                          await Navigator.push<BloodRequest>(
+                      final updatedRequest = await Navigator.push<BloodRequest>(
                         context,
                         MaterialPageRoute(
                           builder: (context) =>
-                              BloodRequestScreen(
-                            existingRequest: request,
-                          ),
+                              BloodRequestScreen(existingRequest: request),
                         ),
                       );
 

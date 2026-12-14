@@ -5,7 +5,9 @@ import '../models/blood_request.dart';
 import '../services/blood_request_service.dart';
 
 class BloodRequestScreen extends StatefulWidget {
-  const BloodRequestScreen({super.key});
+  final BloodRequest? existingRequest;
+
+  const BloodRequestScreen({super.key, this.existingRequest});
 
   @override
   State<BloodRequestScreen> createState() => _BloodRequestScreenState();
@@ -38,6 +40,20 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
   ];
 
   final List<String> urgencyLevels = ['Normal', 'Urgent', 'Emergency'];
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.existingRequest != null) {
+      _patientController.text = widget.existingRequest!.patientName;
+      _unitsController.text = widget.existingRequest!.units;
+      _hospitalController.text = widget.existingRequest!.hospital;
+      _cityController.text = widget.existingRequest!.city;
+      selectedBloodGroup = widget.existingRequest!.bloodGroup;
+      selectedUrgency = widget.existingRequest!.urgency;
+    }
+  }
 
   @override
   void dispose() {
@@ -85,7 +101,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
         urgency: selectedUrgency!,
       );
 
-      await _requestService.addRequest(request, user.uid);
+      if (widget.existingRequest != null) {
+        await _requestService.updateRequest(widget.existingRequest!, request);
+      } else {
+        await _requestService.addRequest(request, user.uid);
+      }
 
       if (!mounted) return;
 
@@ -93,46 +113,96 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
         isLoading = false;
       });
 
-      await showDialog(
-        context: context,
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: const Text(
-              'Request Submitted',
-              style: TextStyle(
-                color: Color(0xFFC62828),
-                fontWeight: FontWeight.bold,
-              ),
+      if (widget.existingRequest != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.white),
+                SizedBox(width: 10),
+                Text('Blood request updated successfully!'),
+              ],
             ),
-            content: const Text(
-              'Your blood request has been successfully saved.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                },
-                child: const Text(
-                  'OK',
-                  style: TextStyle(color: Color(0xFFC62828)),
-                ),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
+          ),
+        );
+
+        Navigator.pop(context, request);
+      } else {
+        // Green confirmation dialog with tick
+        await showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
               ),
-            ],
-          );
-        },
-      );
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle, color: Colors.green, size: 75),
 
-      if (!mounted) return;
+                  const SizedBox(height: 15),
 
-      _patientController.clear();
-      _unitsController.clear();
-      _hospitalController.clear();
-      _cityController.clear();
+                  const Text(
+                    'Request Submitted!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green,
+                    ),
+                  ),
 
-      setState(() {
-        selectedBloodGroup = null;
-        selectedUrgency = null;
-      });
+                  const SizedBox(height: 10),
+
+                  const Text(
+                    'Your blood request has been successfully saved.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(dialogContext);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text(
+                        'OK',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+
+        if (!mounted) return;
+
+        _patientController.clear();
+        _unitsController.clear();
+        _hospitalController.clear();
+        _cityController.clear();
+
+        setState(() {
+          selectedBloodGroup = null;
+          selectedUrgency = null;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -142,7 +212,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to submit request: $e'),
+          content: Text('Failed to save request: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -151,13 +221,18 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEditing = widget.existingRequest != null;
+
     return Scaffold(
       backgroundColor: const Color(0xFFFFF1F2),
 
       appBar: AppBar(
-        title: const Text(
-          'Blood Request',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          isEditing ? 'Edit Blood Request' : 'Blood Request',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         centerTitle: true,
         backgroundColor: const Color(0xFFC62828),
@@ -183,10 +258,10 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 10),
 
-              const Center(
+              Center(
                 child: Text(
-                  'Request Blood',
-                  style: TextStyle(
+                  isEditing ? 'Update Request' : 'Request Blood',
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF8E1717),
@@ -196,7 +271,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 25),
 
-              // Patient Name
               const Text(
                 'Patient Name',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -217,7 +291,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 18),
 
-              // Blood Group
               const Text(
                 'Blood Group',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -249,7 +322,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 18),
 
-              // Units
               const Text(
                 'Number of Units',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -276,7 +348,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 18),
 
-              // Hospital
               const Text(
                 'Hospital Name',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -300,7 +371,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 18),
 
-              // City
               const Text('City', style: TextStyle(fontWeight: FontWeight.bold)),
 
               const SizedBox(height: 8),
@@ -318,7 +388,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 18),
 
-              // Urgency
               const Text(
                 'Urgency Level',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -350,7 +419,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
               const SizedBox(height: 30),
 
-              // Submit Button
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -365,9 +433,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   ),
                   child: isLoading
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Submit Blood Request',
-                          style: TextStyle(
+                      : Text(
+                          isEditing
+                              ? 'Update Blood Request'
+                              : 'Submit Blood Request',
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),

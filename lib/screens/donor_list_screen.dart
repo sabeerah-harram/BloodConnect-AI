@@ -6,13 +6,28 @@ import '../services/donor_service.dart';
 import 'donor_detail_screen.dart';
 import 'donor_registration_screen.dart';
 
-class DonorListScreen extends StatelessWidget {
+class DonorListScreen extends StatefulWidget {
   const DonorListScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final DonorService donorService = DonorService();
+  State<DonorListScreen> createState() => _DonorListScreenState();
+}
 
+class _DonorListScreenState extends State<DonorListScreen> {
+  final DonorService donorService = DonorService();
+
+  final TextEditingController searchController = TextEditingController();
+
+  String searchText = '';
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFFF1F2),
 
@@ -38,6 +53,56 @@ class DonorListScreen extends StatelessWidget {
             ),
           ),
 
+          const SizedBox(height: 15),
+
+          // Search field
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15),
+
+            child: TextField(
+              controller: searchController,
+
+              decoration: InputDecoration(
+                hintText: 'Search by name, blood group or city',
+                prefixIcon: const Icon(Icons.search, color: Color(0xFFC62828)),
+
+                suffixIcon: searchText.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          searchController.clear();
+
+                          setState(() {
+                            searchText = '';
+                          });
+                        },
+                      )
+                    : null,
+
+                filled: true,
+                fillColor: Colors.white,
+
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFFC62828),
+                    width: 2,
+                  ),
+                ),
+              ),
+
+              onChanged: (value) {
+                setState(() {
+                  searchText = value.toLowerCase().trim();
+                });
+              },
+            ),
+          ),
+
           const SizedBox(height: 10),
 
           Expanded(
@@ -54,7 +119,12 @@ class DonorListScreen extends StatelessWidget {
 
                 // Error
                 if (snapshot.hasError) {
-                  return const Center(child: Text('Error loading donors'));
+                  return Center(
+                    child: Text(
+                      'Error loading donors: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
                 }
 
                 final donors = snapshot.data ?? [];
@@ -69,13 +139,30 @@ class DonorListScreen extends StatelessWidget {
                   );
                 }
 
-                // Display donors
+                // Filter donors
+                final filteredDonors = donors.where((donor) {
+                  return donor.name.toLowerCase().contains(searchText) ||
+                      donor.bloodGroup.toLowerCase().contains(searchText) ||
+                      donor.location.toLowerCase().contains(searchText);
+                }).toList();
+
+                // No search results
+                if (filteredDonors.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No matching donors found.',
+                      style: TextStyle(fontSize: 16, color: Colors.black54),
+                    ),
+                  );
+                }
+
+                // Display filtered donors
                 return ListView.builder(
                   padding: const EdgeInsets.all(12),
-                  itemCount: donors.length,
+                  itemCount: filteredDonors.length,
 
                   itemBuilder: (context, index) {
-                    final donor = donors[index];
+                    final donor = filteredDonors[index];
 
                     return InkWell(
                       onTap: () {

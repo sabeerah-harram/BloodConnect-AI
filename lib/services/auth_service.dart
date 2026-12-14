@@ -43,6 +43,11 @@ class AuthService {
     return _auth.currentUser;
   }
 
+  // Get current user's ID
+  String? get currentUserId {
+    return _auth.currentUser?.uid;
+  }
+
   // Check login status
   bool get isLoggedIn {
     return _auth.currentUser != null;
